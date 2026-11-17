@@ -84,11 +84,21 @@ def handle_port_config_change(sel, port_config, logger):
 
             if 'index' in fvp:
                 port_index = int(fvp['index'])
-                if port_index in range(1, PORT_END+1):
+                if port_index in range(1, PORT_END):
                     pld_path = SYSFS_DIR.format(PORTPLD_ADDR[ADDR_IDX[port_index-1]])
                     pld_port_idx = PORT_IDX[port_index-1]
                     admin_file_name = pld_path + f"port_{pld_port_idx}_en"
                     brkt_file_name = pld_path + f"port_{pld_port_idx}_brkt"
+                elif port_index == PORT_END:
+                    pld_path = SYSFS_DIR.format(PORTPLD_ADDR[ADDR_IDX[port_index-1]])
+                    pld_port_idx = PORT_IDX[port_index-1]
+                    admin_file_name = pld_path + f"port_{pld_port_idx}_en"
+                    if 'admin_status' in fvp:
+                        if fvp['admin_status'] == 'up':
+                            write_sysfs_file(admin_file_name, '0x1')
+                        elif fvp['admin_status'] == 'down':
+                            write_sysfs_file(admin_file_name, '0x0')
+                    continue
                 else:
                     logger.log_info(f"Wrong port index {port_index} for port {port_name}")
                     continue
@@ -98,7 +108,7 @@ def handle_port_config_change(sel, port_config, logger):
 
             if 'lanes' in fvp:
                 lanes = len(fvp['lanes'].split(','))
-                if lanes <= 0 and lanes > 8:
+                if lanes <= 0 or lanes > 8:
                     continue
                 else:
                     if lanes == 8:
@@ -117,12 +127,9 @@ def handle_port_config_change(sel, port_config, logger):
                 continue
                 
             if 'admin_status' in fvp:
-                if 'subport' in fvp and fvp['subport'] == '0':
-                    if fvp['admin_status'] == 'up':
-                        write_sysfs_file(admin_file_name, '0xff')
-                    elif fvp['admin_status'] == 'down':
-                        write_sysfs_file(admin_file_name, '0x0')
-                else:
+                if 'subport' in fvp and int(fvp['subport']) > 0:
+                    if lanes <= 0 or lanes > 8:
+                        continue
                     mask = 0xff >> (8 - lanes)
                     subport = int(fvp['subport'])
                     reg_mask = (~(mask << ((subport - 1) * lanes))) & 0xFF
@@ -132,6 +139,11 @@ def handle_port_config_change(sel, port_config, logger):
                     set_bits = mask if admin else 0
                     result = reg_val | (set_bits << ((subport - 1) * lanes))
                     write_sysfs_file(admin_file_name, hex(result))
+                else:
+                    if fvp['admin_status'] == 'up':
+                        write_sysfs_file(admin_file_name, '0xff')
+                    elif fvp['admin_status'] == 'down':
+                        write_sysfs_file(admin_file_name, '0x0')                    
 
     return 0
 
