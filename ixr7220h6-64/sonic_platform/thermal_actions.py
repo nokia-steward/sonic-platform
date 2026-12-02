@@ -1,4 +1,6 @@
 try:
+    import os
+    import time
     from sonic_platform_base.sonic_thermal_control.thermal_action_base import ThermalPolicyActionBase
     from sonic_platform_base.sonic_thermal_control.thermal_json_object import thermal_json_object
     from sonic_py_common import logger
@@ -145,6 +147,7 @@ class ThermalRecoverAction(SetFanSpeedAction):
                 fan_info_obj = thermal_info_dict[FanInfo.INFO_NAME]
                 if fan_info_obj.last_fan_slow_start_enable:
                     ThermalRecoverAction.set_all_fan_speed(thermal_info_dict, self.threshold1_speed)
+                    thermal_info_dict[ThermalInfo.INFO_NAME]._old_threshold_level = -1
                     sonic_logger.log_warning(f"Fan slow start for the last fan insertion speed {self.threshold1_speed}")
                     return
 
@@ -170,7 +173,30 @@ class SwitchPolicyAction(ThermalPolicyActionBase):
         :param thermal_info_dict: A dictionary stores all thermal information.
         :return:
         """
-        sonic_logger.log_warning("Alarm for temperature critical is detected, reboot Device")
+        try:
+            from .thermal_infos import ChassisInfo
+            chassis = thermal_info_dict[ChassisInfo.INFO_NAME].get_chassis()
+            for i in range(8):
+                fan_obj = chassis.get_fan_drawer(i)
+                if fan_obj.get_presence():
+                    sonic_logger.log_warning(f"Fan {fan_obj.get_name()} speed: "
+                                             f"{fan_obj.get_fan(0).get_speed()}%, {fan_obj.get_fan(1).get_speed()}%.")
+                else:
+                    sonic_logger.log_warning(f"Fan {fan_obj.get_name()} not present.")
+            for i in range(4):
+                psu_obj = chassis.get_psu(i)
+                if psu_obj.get_presence():
+                    sonic_logger.log_warning(f"{psu_obj.get_name()}: {psu_obj.get_voltage()}V, "
+                                             f"{psu_obj.get_current()}A, {psu_obj.get_power()}W.")
+                else:
+                    sonic_logger.log_warning(f"{psu_obj.get_name()} not present.")
+        except Exception as e:
+            sonic_logger.log_warning(f"Failed to save fan and psu info: {e!r}")
+        
+        sonic_logger.log_error("Alarm for temperature critical is detected, reboot Device")
+        os.system('sync')
+        time.sleep(1)
+        os.system('echo b > /proc/sysrq-trigger')
 
 @thermal_json_object('thermal_control.control')
 class ControlThermalAlgoAction(ThermalPolicyActionBase):

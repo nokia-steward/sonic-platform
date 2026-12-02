@@ -125,9 +125,19 @@ class ThermalInfo(ThermalPolicyInfoBase):
         # Calculate average temp within the device
         num_of_thermals = chassis.get_num_thermals()
         for index in range(num_of_thermals):
-            self._temps.insert(index, chassis.get_thermal(index).get_temperature())
+            temp_obj = chassis.get_thermal(index)
+            temp_current = temp_obj.get_temperature()
+            self._temps.insert(index, temp_current)
+            temp_threshold = temp_obj.get_high_threshold()
+            temp_crit_threshold = temp_obj.get_high_critical_threshold()
 
-       # Find current required threshold level
+            if temp_crit_threshold != 'N/A' and temp_current >= temp_crit_threshold:
+                self._over_high_critical_threshold = True
+                sonic_logger.log_warning(f"!!!Alarm: {temp_obj.get_name()} temperature is {temp_current}C!!!")
+            elif temp_threshold != 'N/A' and temp_current >= temp_threshold:
+                sonic_logger.log_warning(f"!Warning: {temp_obj.get_name()} temperature is {temp_current}C!")
+
+        # Find current required threshold level
         max_level =0
         min_level = [self._num_fan_levels for i in range(num_of_thermals)]
         for index in range(num_of_thermals):
