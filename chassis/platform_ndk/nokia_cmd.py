@@ -1062,7 +1062,11 @@ def show_fabric_pcieinfo(hw_slot):
         return
 
     if format_type == 'json-format':
-        json_response = MessageToJson(response, True)
+        json_response = MessageToJson(
+            response,
+            preserving_proto_field_name=True,
+            always_print_fields_with_no_presence=True,
+        )
         print(json_response)
         return
 
