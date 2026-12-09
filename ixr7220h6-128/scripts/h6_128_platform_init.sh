@@ -5,6 +5,9 @@
 load_kernel_drivers() {
     echo "Loading Kernel Drivers"
     depmod -a
+    if lsmod | grep -q "^bnxt_re "; then
+        rmmod bnxt_re
+    fi
     rmmod bnxt_en
     rmmod igb
     rmmod i2c-piix4
